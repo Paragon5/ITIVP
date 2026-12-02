@@ -2,7 +2,7 @@
 import TicketItem from './TicketItem.jsx';
 import { evaluateTicket } from "../utils/prize.js";
 import { useAuth } from "../hooks/useAuth.js";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   fetchTickets,
   deleteTicket,
@@ -217,6 +217,11 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
           <button className="btn-create" type="button" onClick={handleOpenCheckout}>
             Создать билет
           </button>
+          <Link to="/chat" style={{ textDecoration: 'none', marginLeft: 8 }}>
+            <button type="button" className="secondary" style={{ padding: '10px 16px', fontSize: '0.95rem' }}>
+              💬 Чат
+            </button>
+          </Link>
         </div>
         <div className="top-right">
           {currentUser ? (

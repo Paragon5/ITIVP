@@ -5,8 +5,7 @@ const cors = require('cors');
 const { Op } = require('sequelize');
 const http = require('http');
 const { Server } = require('socket.io');
-const { Ticket, User } = require('./models');
-const Message = require('./models/message');
+const { Ticket, User, Message } = require('./models');
 const auth = require('./middleware/auth');
 const adminOnly = require('./middleware/adminOnly');
 
@@ -319,42 +318,104 @@ app.get('/api/messages', async (req, res) => {
     }
 });
 
+const activePolls = new Map(); // pollId -> poll object (опросы в реальном времени)
+
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 io.on('connection', (socket) => {
     console.log('User connected', socket.id);
 
-    socket.on('join room', (room) => {
-        socket.join(room);
-        console.log(`User ${socket.id} joined room ${room}`);
+    socket.on('join room', ({ room, user } = {}) => {
+        const targetRoom = room || 'general';
+        const targetUser = user || 'Аноним';
+        socket.user = targetUser;
+        socket.room = targetRoom;
+        socket.join(targetRoom);
+        console.log(`User ${socket.id} (${targetUser}) joined room ${targetRoom}`);
+        io.to(targetRoom).emit('user joined', { user: targetUser, room: targetRoom, socketId: socket.id });
     });
 
     socket.on('chat message', async ({ room, text, user }) => {
+        const targetRoom = room || 'general';
+        const targetUser = user || 'Аноним';
+        let payload;
+
         try {
             const message = await Message.create({
-                room: room || 'general',
+                room: targetRoom,
                 text,
-                user: user || 'Аноним'
+                user: targetUser
             });
-            io.to(room).emit('chat message', {
+            payload = {
                 id: message.id,
                 room: message.room,
                 text: message.text,
                 user: message.user,
-                createdAt: message.createdAt
-            });
+                createdAt: message.createdAt,
+                system: false
+            };
         } catch (err) {
-            console.error('Error saving message:', err);
-            socket.emit('error', { message: 'Не удалось сохранить сообщение' });
+            // Если таблицы Messages нет в БД — шлём сообщение без сохранения
+            console.error('Error saving message to DB:', err.message);
+            payload = {
+                id: 'local-' + Date.now(),
+                room: targetRoom,
+                text,
+                user: targetUser,
+                createdAt: new Date(),
+                system: false,
+                local: true
+            };
         }
+
+        io.to(targetRoom).emit('chat message', payload);
     });
 
     socket.on('typing', ({ room, user }) => {
-        socket.to(room).emit('typing', { user, room });
+        socket.to(room || 'general').emit('typing', { user: user || 'Аноним', room: room || 'general' });
     });
 
-    socket.on('disconnect', () => console.log('User disconnected', socket.id));
+    // --- Доп. функция: опросы/голосования в реальном времени ---
+    socket.on('create poll', ({ room, question, options }) => {
+        const targetRoom = room || 'general';
+        const pollId = Date.now().toString() + Math.random().toString(36).slice(2, 7);
+        const poll = {
+            id: pollId,
+            room: targetRoom,
+            question,
+            options: Array.isArray(options) ? options.map(opt => ({ text: opt, votes: 0 })) : [],
+            createdAt: new Date(),
+            active: true
+        };
+        activePolls.set(pollId, poll);
+        io.to(targetRoom).emit('poll created', poll);
+    });
+
+    socket.on('vote', ({ pollId, optionIndex, user }) => {
+        const poll = activePolls.get(pollId);
+        if (!poll || !poll.active) return;
+        if (typeof optionIndex !== 'number' || optionIndex < 0 || optionIndex >= poll.options.length) return;
+        poll.options[optionIndex].votes += 1;
+        activePolls.set(pollId, poll);
+        io.to(poll.room).emit('poll updated', poll);
+    });
+
+    socket.on('close poll', ({ pollId }) => {
+        const poll = activePolls.get(pollId);
+        if (!poll) return;
+        poll.active = false;
+        activePolls.set(pollId, poll);
+        io.to(poll.room).emit('poll closed', { pollId });
+    });
+    // ----------------------------------------------------------
+
+    socket.on('disconnect', () => {
+        console.log('User disconnected', socket.id);
+        if (socket.room && socket.user) {
+            io.to(socket.room).emit('user left', { user: socket.user, room: socket.room, socketId: socket.id });
+        }
+    });
 });
 
 server.listen(PORT, () => {
