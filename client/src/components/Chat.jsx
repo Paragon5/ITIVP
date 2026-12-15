@@ -67,7 +67,13 @@ export default function Chat() {
 
   useEffect(() => {
     if (!user) return;
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = io(SOCKET_URL, { 
+      transports: ['polling', 'websocket'],
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      timeout: 20000
+    });
     socketRef.current = socket;
 
     socket.on('connect', () => {
@@ -84,7 +90,14 @@ export default function Chat() {
       activePollRef.current = poll || null;
     });
 
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      console.log('Socket disconnected:', reason);
+    });
+
+    socket.on('connect_error', (err) => {
+      console.error('Socket connection error:', err.message);
+    });
 
     socket.on('poll created', (poll) => {
       if (poll.room === room) activePollRef.current = poll;
@@ -134,7 +147,7 @@ export default function Chat() {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [user, room, currentSupportUser, isAdmin, loadHistory]);
+  }, [user, room, isAdmin, loadHistory]);
 
   // Request support user list when admin enters support room
   useEffect(() => {
