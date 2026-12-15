@@ -106,7 +106,7 @@ export default function LoginPanel() {
                 placeholder="Иван"
                 autoComplete="given-name"
                 required
-                pattern="[А-Яа-яЁёA-Za-z]+(?:[- ][А-Яа-яЁёA-Za-z]+)*"
+                pattern="[А-Яа-яЁёA-Za-z\- ]+"
                 maxLength="30"
               />
             </label>
@@ -119,7 +119,7 @@ export default function LoginPanel() {
                 placeholder="Иванов"
                 autoComplete="family-name"
                 required
-                pattern="[А-Яа-яЁёA-Za-z]+(?:[- ][А-Яа-яЁёA-Za-z]+)*"
+                pattern="[А-Яа-яЁёA-Za-z\- ]+"
                 maxLength="30"
               />
             </label>
