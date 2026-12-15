@@ -1,19 +1,22 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
 import TicketItem from './TicketItem.jsx';
-import { evaluateTicket } from "../utils/prize.js";
-import { useAuth } from "../hooks/useAuth.js";
-import { useNavigate, Link } from "react-router-dom";
+import TicketForm from './TicketForm.jsx';
+import { evaluateTicket } from '../utils/prize.js';
+import { useAuth } from '../hooks/useAuth.js';
+import { useNavigate } from 'react-router-dom';
 import {
   fetchTickets,
   deleteTicket,
   purchaseTickets,
+  updateTicket,
+  exportTicketsCsv
 } from '../api.js';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Все статусы' },
   { value: 'active', label: 'Активные' },
   { value: 'winner', label: 'Выигрышные' },
-  { value: 'expired', label: 'Истёкшие' },
+  { value: 'expired', label: 'Истёкшие' }
 ];
 
 const PAGE_SIZE = 10;
@@ -44,6 +47,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
   const [offset, setOffset] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
   const [editingId, setEditingId] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   useEffect(() => {
@@ -53,6 +57,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
 
   const loadPage = useCallback(
     async (nextOffset, replace, signal) => {
+      if (!useServerMode) return;
       try {
         if (replace) setLoading(true);
         else setLoadingMore(true);
@@ -69,7 +74,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
         setHasMore(list.length === PAGE_SIZE);
         setOffset(nextOffset + list.length);
       } catch (err) {
-        if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError' || /cancel/i.test(err?.message || '')) return;
+        if (/cancel/i.test(err?.message || '') || err?.name === 'CanceledError' || err?.name === 'AbortError') return;
         setError(err.message || 'Ошибка загрузки данных');
         throw err;
       } finally {
@@ -77,11 +82,14 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
         setLoadingMore(false);
       }
     },
-    [filterStatus, searchQuery]
+    [filterStatus, searchQuery, useServerMode]
   );
 
   useEffect(() => {
-    if (!useServerMode) return;
+    if (!useServerMode) {
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     let cancelled = false;
 
@@ -104,7 +112,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
       cancelled = true;
       controller.abort();
     };
-  }, [filterStatus, searchQuery, retryCount, loadPage]);
+  }, [filterStatus, searchQuery, retryCount, loadPage, useServerMode]);
 
   const handleRetry = () => {
     setRetryCount((c) => c + 1);
@@ -126,15 +134,10 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
   const handleCloseCheckout = () => {
     setIsCheckoutOpen(false);
     setCheckoutError('');
-    setError('');
   };
 
   const handleConfirmPurchase = async () => {
-    const owner = `${firstName.trim()} ${lastName.trim()}`.trim();
-    if (!owner) {
-      setCheckoutError('Укажите имя и фамилию');
-      return;
-    }
+    const owner = `${firstName.trim()} ${lastName.trim()}`.trim() || currentUser.email;
     if (!email) {
       setCheckoutError('Укажите E-mail');
       return;
@@ -144,11 +147,9 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
       return;
     }
     try {
-      await purchaseTickets({ owner, email, quantity: cartQuantity });
+      await purchaseTickets({ owner, email: email.trim(), quantity: cartQuantity });
       setIsCheckoutOpen(false);
       setCheckoutError('');
-      setFirstName('');
-      setLastName('');
       setCartQuantity(1);
       await loadPage(0, true, null);
     } catch (err) {
@@ -190,57 +191,72 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
     try {
       const saved = await updateTicket(normalized.id, {
         owner: normalized.owner,
-        numbers: normalized.numbers,
-        status: normalized.status,
-        prizeAmount: normalized.prizeAmount,
+        numbers: normalized.numbers
       });
-      setTickets((prev) =>
-        prev.map((t) => (t.id === updated.id ? saved : t))
-      );
+      setTickets((prev) => prev.map((t) => (t.id === updated.id ? saved : t)));
     } catch (err) {
       if (previous) {
-        setTickets((prev) =>
-          prev.map((t) => (t.id === updated.id ? previous : t))
-        );
+        setTickets((prev) => prev.map((t) => (t.id === updated.id ? previous : t)));
       }
       setError(err.message || 'Не удалось обновить билет');
     }
   };
 
-  const editingTicket = editingId != null ? tickets.find((t) => t.id === editingId) : null;
+  const handleExport = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const params = {};
+      if (filterStatus !== 'all') params.status = filterStatus;
+      if (searchQuery.trim()) params.search = searchQuery.trim();
+      const blob = await exportTicketsCsv(params);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `tickets_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || 'Не удалось экспортировать билеты');
+    } finally {
+      setExporting(false);
+    }
+  };
 
+  const editingTicket = editingId != null ? tickets.find((t) => t.id === editingId) : null;
 
   return (
     <div className="app">
       <header className="top-bar">
         <div className="top-left">
           <button className="btn-create" type="button" onClick={handleOpenCheckout}>
-            Создать билет
+            Купить билет
           </button>
-          <Link to="/chat" style={{ textDecoration: 'none', marginLeft: 8 }}>
-            <button type="button" className="secondary" style={{ padding: '10px 16px', fontSize: '0.95rem' }}>
-              💬 Чат
-            </button>
-          </Link>
-        </div>
-        <div className="top-right">
-          {currentUser ? (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => { logout(); navigate('/login', { replace: true }); }}
-            >
-              🚪 Выход ({currentUser.role === 'admin' ? 'Админ' : 'Пользователь'})
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => navigate('/login', { replace: true })}
-            >
-              🔑 Войти
+          <button type="button" className="secondary" onClick={() => navigate('/chat')}>
+            Чат и опросы
+          </button>
+          {isAdmin && (
+            <button type="button" className="secondary" onClick={() => navigate('/admin')}>
+              Админ-панель
             </button>
           )}
+        </div>
+        <div className="top-right">
+          <span className="user-chip">
+            {currentUser ? `${currentUser.firstName || currentUser.email} · ${currentUser.role === 'admin' ? 'Администратор' : 'Пользователь'}` : ''}
+          </span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              logout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            Выход
+          </button>
         </div>
       </header>
 
@@ -299,7 +315,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
             )}
           </div>
           <div className="filter-wrap">
-            <p className="filter-label">Фильтр</p>
+            <p className="filter-label">Фильтр и экспорт</p>
             <select
               className="filter-select"
               value={filterStatus}
@@ -318,16 +334,25 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Поиск по владельцу"
             />
+            <button
+              type="button"
+              className="secondary export-button"
+              onClick={handleExport}
+              disabled={exporting}
+            >
+              {exporting ? 'Формирование CSV…' : 'Экспорт CSV'}
+            </button>
+            <p className="filter-hint">
+              Экспортирует список с учётом выбранного статуса и поиска.
+            </p>
           </div>
         </div>
       )}
 
       {isCheckoutOpen && (
-        <div className="modal-overlay">
+        <div className="modal-overlay" onClick={handleCloseCheckout}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            {checkoutError && (
-              <div className="modal-error">{checkoutError}</div>
-            )}
+            {checkoutError && <div className="modal-error">{checkoutError}</div>}
             <h2>Оформление покупки</h2>
             <div className="modal-fields">
               <div className="modal-field">
@@ -391,7 +416,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
               </div>
             </div>
             <div className="modal-summary">
-              <p><strong>Владелец:</strong> {`${firstName} ${lastName}`.trim() || '—'}</p>
+              <p><strong>Владелец:</strong> {`${firstName} ${lastName}`.trim() || currentUser?.email || '—'}</p>
               <p><strong>E-mail:</strong> {email || '—'}</p>
               <p><strong>Стоимость за билет:</strong> 5 BYN</p>
               <p><strong>Итого:</strong> {cartQuantity * 5} BYN</p>

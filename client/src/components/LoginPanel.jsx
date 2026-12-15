@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth.js';
 
 
 export default function LoginPanel() {
-  const { login, register, error, clearError, isAuthenticated, currentUser } = useAuth();
+  const { login, register, error, setError, clearError, isAuthenticated, currentUser } = useAuth();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('login');
@@ -90,19 +90,6 @@ export default function LoginPanel() {
       <h1>Лотерейные билеты</h1>
       <p className="sub">
         Войдите, чтобы создавать билеты и смотреть статистику.
-        {mode === 'login' && (
-          <>
-            <br />
-            <span className="text-dim">Ещё нет аккаунта?</span>
-            <button
-              type="button"
-              className="switch-link"
-              onClick={() => setMode('register')}
-            >
-              Зарегистрироваться
-            </button>
-          </>
-        )}
       </p>
 
       {error && <div className="msg msg-error">{error}</div>}

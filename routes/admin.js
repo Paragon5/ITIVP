@@ -13,13 +13,20 @@ const statuses = ['active', 'winner', 'expired'];
 // Просмотр всех билетов всех пользователей (с владельцем)
 router.get('/tickets', async (req, res) => {
     const status = req.query.status;
+    const search = req.query.search;
 
-    if (status && statuses.indexOf(status) === -1) {
+    if (status && status !== 'all' && statuses.indexOf(status) === -1) {
         return res.status(200).json([]);
     }
 
+    const where = {};
+    if (status && status !== 'all') where.status = status;
+    if (search && String(search).trim()) {
+        where.owner = { [require('sequelize').Op.iLike]: `%${String(search).trim()}%` };
+    }
+
     const tickets = await Ticket.findAll({
-        where: status ? { status: status } : {},
+        where,
         include: [{ model: User, as: 'user', attributes: ['id', 'email'] }],
         order: [['id', 'ASC']]
     });

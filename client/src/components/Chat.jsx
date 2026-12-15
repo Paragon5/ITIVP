@@ -3,7 +3,7 @@ import io from 'socket.io-client';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
 
 const ROOMS = [
   { id: 'general', label: 'Общий' },
@@ -34,31 +34,32 @@ export default function Chat() {
   const [typingUsers, setTypingUsers] = useState([]);
   const [connected, setConnected] = useState(false);
 
-  // Опросы (доп. функция)
   const [activePoll, setActivePoll] = useState(null);
-  const [myVotes, setMyVotes] = useState({}); // pollId -> optionIndex
+  const [myVotes, setMyVotes] = useState({});
   const [pollVisible, setPollVisible] = useState(true);
   const [creatingPoll, setCreatingPoll] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
-  const [pollOptions, setPollOptions] = useState(['']); // массив полей ввода вариантов
+  const [pollOptions, setPollOptions] = useState(['']);
 
   useEffect(() => {
     if (!user) return;
+    setActivePoll(null);
     const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
     socketRef.current = socket;
 
     socket.on('connect', () => {
       setConnected(true);
-      // Присоединяемся к комнате только после установки соединения
       socket.emit('join room', { room, user });
-      fetch(`${SOCKET_URL.replace('ws', 'http')}/api/messages?room=${encodeURIComponent(room)}&limit=100`)
+      fetch(`/api/messages?room=${encodeURIComponent(room)}&limit=100`)
         .then((r) => r.json())
         .then((data) => { if (Array.isArray(data)) setMessages(data); })
         .catch((err) => console.error('Не удалось загрузить историю:', err));
     });
+    socket.on('active poll', (poll) => {
+      setActivePoll(poll || null);
+    });
     socket.on('disconnect', () => setConnected(false));
 
-    // Уведомления о входе/выходе пользователей
     socket.on('user joined', ({ user: u, room: r }) => {
       if (r !== room) return;
       setMessages(prev => [...prev, {
@@ -81,7 +82,6 @@ export default function Chat() {
       }]);
     });
 
-    // Опросы в реальном времени
     socket.on('poll created', (poll) => {
       if (poll.room === room) setActivePoll(poll);
     });
@@ -95,7 +95,6 @@ export default function Chat() {
       }
     });
 
-    // Получение сообщений и индикатор набора
     socket.on('chat message', (msg) => {
       setMessages((prev) => [...prev, msg]);
       setTimeout(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, 100);
@@ -126,7 +125,6 @@ export default function Chat() {
     socket.emit('typing', { room, user: user.trim() });
   };
 
-  // Голосование в опросе
   const handleVote = (optionIndex) => {
     const socket = socketRef.current;
     if (!socket || !activePoll) return;
@@ -139,7 +137,6 @@ export default function Chat() {
     setMyVotes(prev => ({ ...prev, [activePoll.id]: optionIndex }));
   };
 
-  // Завершение опроса (только админ)
   const handleClosePoll = () => {
     const socket = socketRef.current;
     if (!socket || !activePoll) return;
@@ -147,7 +144,6 @@ export default function Chat() {
     setActivePoll(null);
   };
 
-  // Создание опроса (только админ)
   const submitPoll = (e) => {
     e.preventDefault();
     const socket = socketRef.current;
@@ -166,7 +162,7 @@ export default function Chat() {
   };
 
   const removePollOption = (index) => {
-    if (pollOptions.length <= 2) return; // минимум 2 поля
+    if (pollOptions.length <= 2) return; 
     setPollOptions(pollOptions.filter((_, i) => i !== index));
   };
 
@@ -176,7 +172,6 @@ export default function Chat() {
     setPollOptions(next);
   };
 
-  // Подсчёт статистики опроса
   const totalVotes = activePoll
     ? activePoll.options.reduce((sum, opt) => sum + opt.votes, 0)
     : 0;
@@ -408,7 +403,7 @@ export default function Chat() {
           className="poll-widget"
           style={{
             position: 'fixed',
-            bottom: 20,
+            top: 76,
             right: 20,
             width: 320,
             background: '#fff',

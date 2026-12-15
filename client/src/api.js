@@ -1,11 +1,10 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
+  baseURL: import.meta.env.VITE_API_URL || '',
   timeout: 10000,
 });
 
-// Перехватчик запроса: подставляем JWT-токен
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {
@@ -14,7 +13,6 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Перехватчик ответа: нормализуем ошибки
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -44,6 +42,18 @@ export const payTicket = (id, data = {}) =>
 
 export const purchaseTickets = ({ owner, email, quantity }) =>
   api.post('/tickets/purchase', { owner, email, quantity }).then((r) => r.data);
+
+export const exportTicketsCsv = (params = {}) =>
+  api.get('/tickets/export', { params, responseType: 'blob' }).then((r) => r.data);
+
+export const fetchAdminTickets = (params = {}) =>
+  api.get('/admin/tickets', { params }).then((r) => r.data);
+
+export const fetchAdminUsers = () =>
+  api.get('/admin/users').then((r) => r.data);
+
+export const fetchAdminStats = () =>
+  api.get('/admin/stats').then((r) => r.data);
 
 export const loginRequest = (email, password) =>
   api.post('/auth/login', { email, password }).then((r) => r.data);

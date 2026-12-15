@@ -1,124 +1,125 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams, useNavigate, Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
-import { purchaseTickets } from '../api.js';
+import { fetchTicket, payTicket } from '../api.js';
 
 export default function PaymentPage() {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { ticketId } = useParams();
-  const { currentUser } = useAuth();
+  const navigate = useNavigate();
+  const { currentUser, logout } = useAuth();
 
+  const [ticket, setTicket] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
-  const [paid, setPaid] = useState(false);
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // Если перешли из списка билетов — просто меняем статус на оплачен
   useEffect(() => {
-    if (ticketId) {
-      fetch(`/tickets/${ticketId}/pay`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-      }).then(async res => {
-        if (res.ok) {
-          setPaid(true);
-        } else {
-          setError('Ошибка оплаты');
-        }
-      }).catch(err => {
-        setError('Ошибка связи с сервером');
-      });
-    }
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const data = await fetchTicket(ticketId);
+        if (!cancelled) setTicket(data);
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'Не удалось загрузить билет');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [ticketId]);
 
-  const formattedDate = purchaseDate.toLocaleString('ru-RU');
+  const handlePay = async () => {
+    setPaying(true);
+    setError('');
+    try {
+      const result = await payTicket(ticketId, { paymentAmount: 5 });
+      setTicket(result.ticket);
+      setMessage(result.message || 'Оплата прошла успешно');
+    } catch (err) {
+      setError(err.message || 'Не удалось выполнить оплату');
+    } finally {
+      setPaying(false);
+    }
+  };
 
-  if (paid) {
-    return (
-      <div className="app-wrapper">
-        <div className="payment-page">
-          <div className="payment-card">
-            <h2>Оплата прошла успешно</h2>
-            <p><strong>Билет оплачен</strong></p>
-            <button className="btn-secondary" onClick={() => navigate('/')}>Вернуться к билетам</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Остальная форма покупки...
-  const count = Math.max(1, parseInt(searchParams.get('count') || '1', 10));
-  const pricePerTicket = 5;
-  const totalPrice = pricePerTicket * count;
+  const isPaid = ticket?.paymentStatus === 'paid';
 
   return (
-    <div className="app-wrapper">
-      <header className="app-header">
-        <div className="logo">
-          <span className="logo-icon">🎫</span>
-          <span>Оплата билета</span>
+    <div className="app">
+      <header className="top-bar">
+        <div className="top-left">
+          <button type="button" className="secondary" onClick={() => navigate('/')}>
+            К списку билетов
+          </button>
+          <button type="button" className="secondary" onClick={() => navigate('/chat')}>
+            Чат и опросы
+          </button>
         </div>
-        <div className="auth-area">
-          {currentUser && (
-            <>
-              <span className={`role-badge ${currentUser.role === 'admin' ? 'admin' : 'user'}`}>
-                {currentUser.role === 'admin' ? 'Админ' : 'Пользователь'}
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => navigate('/', { replace: true })}
-              >
-                К билетам
-              </button>
-            </>
-          )}
+        <div className="top-right">
+          <span className="user-chip">{currentUser?.email}</span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              logout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            Выход
+          </button>
         </div>
       </header>
 
-      <main className="app-main">
-        <div className="payment-page">
-          <div className="payment-card">
-            <h2>Оформление покупки</h2>
-            <p><strong>Владелец:</strong> {currentUser ? currentUser.email : 'Гость'}</p>
-            <p><strong>Количество билетов:</strong> {count}</p>
-            <p><strong>Дата покупки:</strong> {formattedDate}</p>
-            <p><strong>Цена за билет:</strong> {pricePerTicket} BYN</p>
-            <p><strong>Итого к оплате:</strong> {totalPrice} BYN</p>
+      <main className="payment-page">
+        <div className="payment-card">
+          <h2>Оплата лотерейного билета</h2>
 
-            <p><strong>Статус оплаты:</strong>
-              <span className={`badge badge-payment-${paid ? 'paid' : 'pending'}`}>
-                {paid ? 'Оплачено' : 'Не оплачено'}
-              </span>
-            </p>
+          {loading && <p>Загрузка данных билета…</p>}
+          {error && <div className="msg msg-error">{error}</div>}
+          {message && <div className="msg msg-success">{message}</div>}
 
-            {!paid && (
-              <div className="payment-actions">
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={handlePay}
-                  disabled={paying}
-                >
-                  {paying ? 'Оплата…' : 'Оплатить'}
-                </button>
-              </div>
-            )}
+          {ticket && (
+            <>
+              <p><strong>Владелец:</strong> {ticket.owner}</p>
+              <p><strong>Номер билета:</strong> {ticket.id}</p>
+              <p><strong>Числа:</strong> {ticket.numbers.join(', ')}</p>
+              <p><strong>Дата покупки:</strong> {new Date(ticket.purchaseDate).toLocaleString('ru-RU')}</p>
+              <p><strong>Сумма к оплате:</strong> {Number(ticket.paymentAmount || 5).toFixed(2)} BYN</p>
+              <p>
+                <strong>Статус оплаты:</strong>{' '}
+                <span className={`badge badge-payment-${isPaid ? 'paid' : 'pending'}`}>
+                  {isPaid ? 'Оплачено' : 'Ожидает оплаты'}
+                </span>
+              </p>
 
-            {paid && (
-              <div className="msg msg-success">
-                ✅ Оплачено. Билеты куплены и добавлены в ваш список.
-              </div>
-            )}
+              {!isPaid && (
+                <div className="payment-actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={handlePay}
+                    disabled={paying}
+                  >
+                    {paying ? 'Оплата…' : 'Оплатить 5 BYN'}
+                  </button>
+                </div>
+              )}
 
-            {error && (
-              <div className="msg msg-error">{error}</div>
-            )}
+              {isPaid && (
+                <div className="msg msg-success">
+                  Билет оплачен. Он доступен в списке ваших билетов.
+                </div>
+              )}
+            </>
+          )}
 
-            <div className="payment-nav" style={{ marginTop: 20 }}>
-              <Link to="/" className="btn secondary">← Вернуться к списку билетов</Link>
-            </div>
+          <div className="payment-nav" style={{ marginTop: 20 }}>
+            <Link to="/" className="btn secondary">Вернуться к списку билетов</Link>
           </div>
         </div>
       </main>
