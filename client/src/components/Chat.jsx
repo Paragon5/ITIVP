@@ -228,7 +228,7 @@ export default function Chat() {
             {connected ? 'Подключено' : 'Отключено'}
           </div>
             <div className="chat-actions">
-              {!creatingPoll && (
+              {!creatingPoll && isAdmin && (
                 <button className="btn secondary" onClick={() => setCreatingPoll(true)}>Создать опрос</button>
               )}
             {activePoll && !creatingPoll && (
