@@ -60,27 +60,27 @@ export default function Chat() {
     });
     socket.on('disconnect', () => setConnected(false));
 
-    socket.on('user joined', ({ user: u, room: r }) => {
-      if (r !== room) return;
-      setMessages(prev => [...prev, {
-        id: 'sys-' + Date.now(),
-        user: 'Система',
-        text: `${u} вошёл в комнату`,
-        createdAt: new Date(),
-        system: true
-      }]);
-    });
+    // socket.on('user joined', ({ user: u, room: r }) => {
+    //   if (r !== room) return;
+    //   setMessages(prev => [...prev, {
+    //     id: 'sys-' + Date.now(),
+    //     user: 'Система',
+    //     text: `${u} вошёл в комнату`,
+    //     createdAt: new Date(),
+    //     system: true
+    //   }]);
+    // });
 
-    socket.on('user left', ({ user: u, room: r }) => {
-      if (r !== room) return;
-      setMessages(prev => [...prev, {
-        id: 'sys-' + Date.now(),
-        user: 'Система',
-        text: `${u} покинул комнату`,
-        createdAt: new Date(),
-        system: true
-      }]);
-    });
+    // socket.on('user left', ({ user: u, room: r }) => {
+    //   if (r !== room) return;
+    //   setMessages(prev => [...prev, {
+    //     id: 'sys-' + Date.now(),
+    //     user: 'Система',
+    //     text: `${u} покинул комнату`,
+    //     createdAt: new Date(),
+    //     system: true
+    //   }]);
+    // });
 
     socket.on('poll created', (poll) => {
       if (poll.room === room) setActivePoll(poll);
@@ -227,10 +227,10 @@ export default function Chat() {
             )}
             {connected ? 'Подключено' : 'Отключено'}
           </div>
-          <div className="chat-actions">
-            {!creatingPoll && isAdmin && (
-              <button className="btn secondary" onClick={() => setCreatingPoll(true)}>Создать опрос</button>
-            )}
+            <div className="chat-actions">
+              {!creatingPoll && (
+                <button className="btn secondary" onClick={() => setCreatingPoll(true)}>Создать опрос</button>
+              )}
             {activePoll && !creatingPoll && (
               <button
                 className="btn secondary"
