@@ -6,7 +6,16 @@ const ADMIN_EMAIL = 'admin@test.ru';
 const ADMIN_PASSWORD = 'Admin123!';
 
 module.exports = {
-  async up(queryInterface) {
+  async up(queryInterface, Sequelize) {
+    const [existing] = await queryInterface.sequelize.query(
+      `SELECT id FROM "Users" WHERE email = '${ADMIN_EMAIL}' LIMIT 1`
+    );
+
+    if (existing.length > 0) {
+      console.log('Admin user already exists, skipping creation');
+      return;
+    }
+
     const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
     const now = new Date();
 
