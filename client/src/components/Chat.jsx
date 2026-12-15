@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import io from 'socket.io-client';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
@@ -33,7 +33,7 @@ export default function Chat() {
   const [messages, setMessages] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
   const [connected, setConnected] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const activePollRef = useRef(null);
   const myVotesRef = useRef({});
@@ -174,7 +174,9 @@ export default function Chat() {
           <span className="room-sidebar-icon">💬</span>
           <span className="room-sidebar-title">Чат</span>
         </div>
-        <button type="button" className="room-nav-button" onClick={() => navigate('/')}>← На главную</button>
+        <Link to="/" className="room-nav-link">
+          <button type="button" className="room-nav-button">← На главную</button>
+        </Link>
 
         <div className="room-list-label">Комнаты</div>
         {ROOMS.map((r) => (
@@ -187,6 +189,23 @@ export default function Chat() {
             <span>{r.label}</span>
           </button>
         ))}
+
+        {isAdmin && room === 'general' && (
+          <>
+            <div className="room-list-label" style={{ marginTop: 16 }}>Опросы</div>
+            <button className="room-button poll-btn" onClick={() => setCreatingPoll(true)} disabled={creatingPoll}>
+              {creatingPoll ? 'Создание опроса...' : '➕ Создать опрос'}
+            </button>
+            {activePoll && (
+              <div className="active-poll-mini">
+                <div className="active-poll-question">{activePoll.question}</div>
+                <button className="room-button danger" onClick={handleClosePoll} style={{ marginTop: 6, fontSize: '0.8rem', padding: '6px' }}>
+                  Завершить опрос
+                </button>
+              </div>
+            )}
+          </>
+        )}
 
         <div className="room-sidebar-footer">
           <div className="room-user">{user}</div>
