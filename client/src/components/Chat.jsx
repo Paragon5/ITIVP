@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import io from 'socket.io-client';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
@@ -8,7 +8,6 @@ const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
 const ROOMS = [
   { id: 'general', label: 'Общий', icon: '💬' },
   { id: 'support', label: 'Поддержка', icon: '🎧' },
-  { id: 'orders', label: 'Заказы', icon: '📦' },
 ];
 
 export default function Chat() {
@@ -34,36 +33,14 @@ export default function Chat() {
   const [messages, setMessages] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
   const [connected, setConnected] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [supportUsers, setSupportUsers] = useState([]);
-  const [selectedSupportUser, setSelectedSupportUser] = useState(null);
-  const [unreadCounts, setUnreadCounts] = useState({});
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const activePollRef = useRef(null);
+  const myVotesRef = useRef({});
   const [creatingPoll, setCreatingPoll] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['']);
   const [pollVisible, setPollVisible] = useState(true);
-
-  const activePollRef = useRef(null);
-  const myVotesRef = useRef({});
-
-  const isSupportRoom = room === 'support';
-  const currentSupportUser = isAdmin ? selectedSupportUser : null;
-
-  // Load message history when room/user changes
-  const loadHistory = useCallback(async (targetRoom, targetUser = null) => {
-    try {
-      let url = `/api/messages?room=${encodeURIComponent(targetRoom)}&limit=100`;
-      if (targetUser) {
-        url += `&user=${encodeURIComponent(targetUser)}`;
-      }
-      const res = await fetch(url, { credentials: 'include' });
-      const data = await res.json();
-      if (Array.isArray(data)) setMessages(data.reverse());
-    } catch (err) {
-      console.error('Не удалось загрузить историю:', err);
-    }
-  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -78,12 +55,7 @@ export default function Chat() {
 
     socket.on('connect', () => {
       setConnected(true);
-      const joinData = { room, user };
-      if (isSupportRoom && isAdmin && currentSupportUser) {
-        joinData.supportUser = currentSupportUser;
-      }
-      socket.emit('join room', joinData);
-      loadHistory(room, currentSupportUser);
+      socket.emit('join room', { room, user });
     });
 
     socket.on('active poll', (poll) => {
@@ -113,28 +85,7 @@ export default function Chat() {
 
     socket.on('chat message', (msg) => {
       setMessages((prev) => [...prev, msg]);
-      if (isSupportRoom && isAdmin && msg.user !== 'Администратор') {
-        setUnreadCounts((prev) => ({
-          ...prev,
-          [msg.user]: (prev[msg.user] || 0) + 1,
-        }));
-      }
       setTimeout(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, 100);
-    });
-
-    socket.on('support user list', (users) => {
-      setSupportUsers(users);
-    });
-
-    socket.on('support user joined', ({ user: u }) => {
-      setSupportUsers((prev) => {
-        if (prev.find((x) => x.email === u.email)) return prev;
-        return [...prev, { email: u.email, name: u.name, unread: 0 }];
-      });
-    });
-
-    socket.on('unread count', ({ user: u, count }) => {
-      setUnreadCounts((prev) => ({ ...prev, [u]: count }));
     });
 
     socket.on('typing', ({ user: tUser }) => {
@@ -147,38 +98,13 @@ export default function Chat() {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [user, room, isAdmin, loadHistory]);
-
-  // Request support user list when admin enters support room
-  useEffect(() => {
-    if (isAdmin && isSupportRoom && socketRef.current) {
-      socketRef.current.emit('get support users');
-    }
-  }, [isAdmin, isSupportRoom]);
-
-  // Mark as read when admin opens a conversation
-  useEffect(() => {
-    if (isAdmin && isSupportRoom && currentSupportUser && unreadCounts[currentSupportUser]) {
-      setUnreadCounts((prev) => ({ ...prev, [currentSupportUser]: 0 }));
-      if (socketRef.current) {
-        socketRef.current.emit('mark read', { user: currentSupportUser });
-      }
-    }
-  }, [currentSupportUser, isAdmin, isSupportRoom, unreadCounts]);
+  }, [user, room]);
 
   const handleSend = (e) => {
     e.preventDefault();
     const socket = socketRef.current;
     if (!socket || !text.trim()) return;
-    const payload = { room, text: text.trim(), user: user.trim() };
-    if (isSupportRoom) {
-      if (isAdmin && currentSupportUser) {
-        payload.toUser = currentSupportUser;
-      } else if (!isAdmin) {
-        payload.toAdmin = true;
-      }
-    }
-    socket.emit('chat message', payload);
+    socket.emit('chat message', { room, text: text.trim(), user: user.trim() });
     setText('');
   };
 
@@ -220,7 +146,16 @@ export default function Chat() {
     setPollOptions(['']);
   };
 
-  const getRoomInfo = (id) => ROOMS.find(r => r.id === id) || { label: id, icon: '💬' };
+  const addPollOption = () => setPollOptions([...pollOptions, '']);
+  const removePollOption = (index) => {
+    if (pollOptions.length <= 2) return;
+    setPollOptions(pollOptions.filter((_, i) => i !== index));
+  };
+  const updatePollOption = (index, value) => {
+    const next = [...pollOptions];
+    next[index] = value;
+    setPollOptions(next);
+  };
 
   const activePoll = activePollRef.current;
   const totalVotes = activePoll
@@ -230,12 +165,7 @@ export default function Chat() {
 
   return (
     <div className={`app-wrapper chat-page ${sidebarOpen ? 'sidebar-open' : ''}`}>
-      {/* Mobile sidebar toggle */}
-      <button
-        className="sidebar-toggle"
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        aria-label={sidebarOpen ? 'Закрыть меню' : 'Открыть меню'}
-      >
+      <button className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label={sidebarOpen ? 'Закрыть меню' : 'Открыть меню'}>
         {sidebarOpen ? '✕' : '☰'}
       </button>
 
@@ -244,51 +174,19 @@ export default function Chat() {
           <span className="room-sidebar-icon">💬</span>
           <span className="room-sidebar-title">Чат</span>
         </div>
-        <Link to="/" className="room-nav-link">
-          <button type="button" className="room-nav-button">← На главную</button>
-        </Link>
+        <button type="button" className="room-nav-button" onClick={() => navigate('/')}>← На главную</button>
 
-        <div className="room-list-label">{isAdmin && isSupportRoom ? 'Пользователи в поддержке' : 'Комнаты'}</div>
-
-        {isAdmin && isSupportRoom ? (
-          <div className="support-users-list">
-            {supportUsers.map((u) => {
-              const unread = unreadCounts[u.email] || 0;
-              const isSelected = currentSupportUser === u.email;
-              return (
-                <button
-                  key={u.email}
-                  onClick={() => setSelectedSupportUser(u.email)}
-                  className={`support-user-item ${isSelected ? 'active' : ''} ${unread > 0 ? 'has-unread' : ''}`}
-                  style={{ opacity: u.online ? 1 : 0.6 }}
-                >
-                  <div className="support-user-info">
-                    <span className="support-user-name">{u.name || u.email}</span>
-                    <span className="support-user-email">{u.email}</span>
-                  </div>
-                  <div className="support-user-meta">
-                    {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
-                    <span className={`online-dot ${u.online ? 'online' : 'offline'}`}></span>
-                  </div>
-                </button>
-              );
-            })}
-            {supportUsers.length === 0 && (
-              <div className="support-empty">Нет обращений в поддержку</div>
-            )}
-          </div>
-        ) : (
-          ROOMS.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => { setRoom(r.id); setSelectedSupportUser(null); }}
-              className={`room-button${room === r.id ? ' active' : ''}`}
-            >
-              <span className="room-icon">{r.icon}</span>
-              <span>{r.label}</span>
-            </button>
-          ))
-        )}
+        <div className="room-list-label">Комнаты</div>
+        {ROOMS.map((r) => (
+          <button
+            key={r.id}
+            onClick={() => { setRoom(r.id); setSidebarOpen(false); }}
+            className={`room-button${room === r.id ? ' active' : ''}`}
+          >
+            <span className="room-icon">{r.icon}</span>
+            <span>{r.label}</span>
+          </button>
+        ))}
 
         <div className="room-sidebar-footer">
           <div className="room-user">{user}</div>
@@ -298,27 +196,13 @@ export default function Chat() {
         </div>
       </aside>
 
-      {/* Sidebar overlay for mobile */}
-      {sidebarOpen && (
-        <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)}></div>
-      )}
+      {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)}></div>}
 
       <main className="chat-main">
         <header className="chat-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {isAdmin && isSupportRoom && currentSupportUser ? (
-              <>
-                <button className="back-btn" onClick={() => { setSelectedSupportUser(null); setSidebarOpen(true); }}>
-                  ←
-                </button>
-                <div>
-                  <div className="room-name">{supportUsers.find(u => u.email === currentSupportUser)?.name || currentSupportUser}</div>
-                  <div className="room-subtitle">Диалог с пользователем</div>
-                </div>
-              </>
-            ) : (
-              <span className="room-name">{getRoomInfo(room).icon} {getRoomInfo(room).label}</span>
-            )}
+          <div className="room-name">
+            <span className="room-icon">{ROOMS.find(r => r.id === room)?.icon || '💬'}</span>
+            <span>{ROOMS.find(r => r.id === room)?.label || room}</span>
           </div>
           <div className="chat-status">
             {connected ? <span className="status-dot status-online"></span> : <span className="status-dot status-offline"></span>}
@@ -369,13 +253,7 @@ export default function Chat() {
         )}
 
         <div className="messages" ref={messagesEndRef}>
-          {messages.length === 0 && (
-            <div className="empty">
-              {isAdmin && isSupportRoom && !currentSupportUser
-                ? 'Выберите пользователя слева для начала диалога'
-                : 'Сообщений пока нет. Напишите первое!'}
-            </div>
-          )}
+          {messages.length === 0 && <div className="empty">Сообщений пока нет. Напишите первое!</div>}
           {messages.map((msg, i) => (
             <div key={msg.id || i} className={`message ${msg.system ? 'message-system' : (msg.user === user ? 'message-own' : 'message-other')}`}>
               {!msg.system && (
@@ -395,10 +273,10 @@ export default function Chat() {
             value={text}
             onChange={(e) => { setText(e.target.value); handleTyping(); }}
             onKeyDown={(e) => { if (e.key === 'Enter') handleTyping(); }}
-            placeholder={isAdmin && isSupportRoom && !currentSupportUser ? 'Выберите пользователя для ответа' : 'Сообщение...'}
-            disabled={!connected || (isAdmin && isSupportRoom && !currentSupportUser)}
+            placeholder="Сообщение..."
+            disabled={!connected}
           />
-          <button type="submit" className="btn primary" disabled={!connected || !text.trim() || (isAdmin && isSupportRoom && !currentSupportUser)}>Отправить</button>
+          <button type="submit" className="btn primary" disabled={!connected || !text.trim()}>Отправить</button>
         </form>
 
         {!connected && <div className="msg msg-error chat-error">Соединение потеряно. Переподключение...</div>}

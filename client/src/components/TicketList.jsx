@@ -13,7 +13,7 @@ import {
 } from '../api.js';
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'Все статусы' },
+  { value: 'all', label: 'Все' },
   { value: 'active', label: 'Активные' },
   { value: 'winner', label: 'Выигрышные' },
   { value: 'expired', label: 'Истёкшие' }
@@ -31,12 +31,6 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
   const useServerMode = !providedTickets;
   const { currentUser, logout, isAdmin } = useAuth();
   const navigate = useNavigate();
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState(currentUser ? currentUser.email : '');
-  const [cartQuantity, setCartQuantity] = useState(1);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,7 +42,16 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
   const [retryCount, setRetryCount] = useState(0);
   const [editingId, setEditingId] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  // Checkout state
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState(currentUser ? currentUser.email : '');
+  const [cartQuantity, setCartQuantity] = useState(1);
+  const [checkoutError, setCheckoutError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchQuery(searchInput), 400);
@@ -114,67 +117,38 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
     };
   }, [filterStatus, searchQuery, retryCount, loadPage, useServerMode]);
 
-  const handleRetry = () => {
-    setRetryCount((c) => c + 1);
-  };
-
-  const handleLoadMore = () => {
-    if (loadingMore || !hasMore) return;
-    const controller = new AbortController();
-    loadPage(offset, false, controller.signal).catch(() => {});
-  };
+  const handleRetry = () => setRetryCount((c) => c + 1);
+  const handleLoadMore = () => { if (!loadingMore && hasMore) loadPage(offset, false, new AbortController().signal).catch(() => {}); };
 
   const handleOpenCheckout = () => {
     setFirstName(currentUser ? currentUser.firstName || '' : '');
     setLastName(currentUser ? currentUser.lastName || '' : '');
     setEmail(currentUser ? currentUser.email : '');
     setIsCheckoutOpen(true);
+    setShowMobileMenu(false);
   };
 
-  const handleCloseCheckout = () => {
-    setIsCheckoutOpen(false);
-    setCheckoutError('');
-  };
+  const handleCloseCheckout = () => { setIsCheckoutOpen(false); setCheckoutError(''); };
 
   const handleConfirmPurchase = async () => {
     const owner = `${firstName.trim()} ${lastName.trim()}`.trim() || currentUser.email;
-    if (!email) {
-      setCheckoutError('Укажите E-mail');
-      return;
-    }
-    if (!emailRegex.test(email.trim())) {
-      setCheckoutError('Введите корректный E-mail (например, ivanov@gmail.com)');
-      return;
-    }
+    if (!email) { setCheckoutError('Укажите E-mail'); return; }
+    if (!emailRegex.test(email.trim())) { setCheckoutError('Введите корректный E-mail'); return; }
     try {
       await purchaseTickets({ owner, email: email.trim(), quantity: cartQuantity });
-      setIsCheckoutOpen(false);
-      setCheckoutError('');
-      setCartQuantity(1);
+      setIsCheckoutOpen(false); setCheckoutError(''); setCartQuantity(1);
       await loadPage(0, true, null);
-    } catch (err) {
-      setCheckoutError(err.message || 'Не удалось оформить покупку');
-    }
+    } catch (err) { setCheckoutError(err.message || 'Не удалось оформить покупку'); }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm('Удалить этот билет?')) return;
     const index = tickets.findIndex((t) => t.id === id);
     const backup = index >= 0 ? tickets[index] : null;
-
     setTickets((prev) => prev.filter((t) => t.id !== id));
-
-    try {
-      await deleteTicket(id);
-    } catch (err) {
-      if (backup) {
-        setTickets((prev) => {
-          const copy = [...prev];
-          const insertAt = Math.min(index, copy.length);
-          copy.splice(insertAt, 0, backup);
-          return copy;
-        });
-      }
+    try { await deleteTicket(id); }
+    catch (err) {
+      if (backup) setTickets((prev) => { const copy = [...prev]; copy.splice(Math.min(index, copy.length), 0, backup); return copy; });
       setError(err.message || 'Не удалось удалить билет');
     }
   };
@@ -183,28 +157,19 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
     const evaluated = evaluateTicket(updated.numbers, updated.purchaseDate);
     const normalized = { ...updated, status: evaluated.status, prizeAmount: evaluated.prizeAmount };
     const previous = tickets.find((t) => t.id === updated.id);
-    setTickets((prev) =>
-      prev.map((t) => (t.id === updated.id ? { ...normalized, _pending: true } : t))
-    );
+    setTickets((prev) => prev.map((t) => (t.id === updated.id ? { ...normalized, _pending: true } : t)));
     setEditingId(null);
-
     try {
-      const saved = await updateTicket(normalized.id, {
-        owner: normalized.owner,
-        numbers: normalized.numbers
-      });
+      const saved = await updateTicket(normalized.id, { owner: normalized.owner, numbers: normalized.numbers });
       setTickets((prev) => prev.map((t) => (t.id === updated.id ? saved : t)));
     } catch (err) {
-      if (previous) {
-        setTickets((prev) => prev.map((t) => (t.id === updated.id ? previous : t)));
-      }
+      if (previous) setTickets((prev) => prev.map((t) => (t.id === updated.id ? previous : t)));
       setError(err.message || 'Не удалось обновить билет');
     }
   };
 
   const handleExport = async () => {
-    setExporting(true);
-    setError(null);
+    setExporting(true); setError(null);
     try {
       const params = {};
       if (filterStatus !== 'all') params.status = filterStatus;
@@ -212,84 +177,60 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
       const blob = await exportTicketsCsv(params);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url;
-      link.download = `tickets_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message || 'Не удалось экспортировать билеты');
-    } finally {
-      setExporting(false);
-    }
+      link.href = url; link.download = `tickets_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    } catch (err) { setError(err.message || 'Не удалось экспортировать билеты'); }
+    finally { setExporting(false); }
   };
 
   const editingTicket = editingId != null ? tickets.find((t) => t.id === editingId) : null;
 
   return (
     <div className="app">
+      {/* Mobile menu overlay */}
+      {showMobileMenu && <div className="mobile-menu-overlay" onClick={() => setShowMobileMenu(false)}></div>}
+
       <header className="top-bar">
         <div className="top-left">
-          <button className="btn-create" type="button" onClick={handleOpenCheckout}>
-            Купить билет
-          </button>
-          <button type="button" className="secondary" onClick={() => navigate('/chat')}>
-            Чат и опросы
-          </button>
-          {isAdmin && (
-            <button type="button" className="secondary" onClick={() => navigate('/admin')}>
-              Админ-панель
-            </button>
-          )}
+          <button className="btn-create" type="button" onClick={handleOpenCheckout}>Купить билет</button>
+          <button type="button" className="secondary" onClick={() => navigate('/chat')}>Чат</button>
+          {isAdmin && <button type="button" className="secondary" onClick={() => navigate('/admin')}>Админка</button>}
         </div>
         <div className="top-right">
-          <span className="user-chip">
-            {currentUser ? `${currentUser.firstName || currentUser.email} · ${currentUser.role === 'admin' ? 'Администратор' : 'Пользователь'}` : ''}
-          </span>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              logout();
-              navigate('/login', { replace: true });
-            }}
-          >
-            Выход
-          </button>
+          <span className="user-chip">{currentUser ? `${currentUser.firstName || currentUser.email} · ${currentUser.role === 'admin' ? 'Админ' : 'Пользователь'}` : ''}</span>
+          <button type="button" className="mobile-menu-btn" onClick={() => setShowMobileMenu(true)} aria-label="Меню">☰</button>
+          <button type="button" className="secondary" onClick={() => { logout(); navigate('/login', { replace: true }); }}>Выход</button>
         </div>
+
+        {/* Mobile dropdown menu */}
+        {showMobileMenu && (
+          <div className="mobile-menu-dropdown">
+            <button className="mobile-menu-item" onClick={() => { navigate('/chat'); setShowMobileMenu(false); }}>💬 Чат</button>
+            {isAdmin && <button className="mobile-menu-item" onClick={() => { navigate('/admin'); setShowMobileMenu(false); }}>⚙️ Админка</button>}
+            <button className="mobile-menu-item danger" onClick={() => { logout(); navigate('/login', { replace: true }); }}>🚪 Выход</button>
+          </div>
+        )}
       </header>
 
       {editingTicket && (
-        <TicketForm
-          initialData={editingTicket}
-          onUpdate={handleUpdate}
-          onCancelEdit={() => setEditingId(null)}
-        />
+        <TicketForm initialData={editingTicket} onUpdate={handleUpdate} onCancelEdit={() => setEditingId(null)} />
       )}
 
       {error && (
-        <div className="msg msg-error" style={{ margin: '12px 0' }}>
+        <div className="msg msg-error" style={{ margin: '12px 0', maxWidth: '760px', marginLeft: 'auto', marginRight: 'auto' }}>
           {error}
-          <button
-            type="button"
-            className="secondary"
-            style={{ marginLeft: 12 }}
-            onClick={handleRetry}
-          >
-            Повторить
-          </button>
+          <button type="button" className="secondary" style={{ marginLeft: 12 }} onClick={handleRetry}>Повторить</button>
         </div>
       )}
 
       {loading ? (
-        <div className="loading">Загрузка билетов…</div>
+        <div className="loading" style={{ textAlign: 'center', padding: '40px' }}>Загрузка билетов…</div>
       ) : (
         <div className="content">
           <div className="list-wrap">
             <ul className="tickets">
               {tickets.length === 0 ? (
-                <li className="empty">Билетов не найдено.</li>
+                <li className="empty" style={{ textAlign: 'center', padding: '40px', color: '#6b7280' }}>Билетов не найдено.</li>
               ) : (
                 tickets.map((ticket) => (
                   <TicketItem
@@ -303,49 +244,24 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
             </ul>
             {hasMore && (
               <div style={{ textAlign: 'center', marginTop: 12 }}>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                >
+                <button type="button" className="secondary" onClick={handleLoadMore} disabled={loadingMore}>
                   {loadingMore ? 'Загрузка…' : 'Загрузить ещё'}
                 </button>
               </div>
             )}
           </div>
-          <div className="filter-wrap">
+
+          <aside className="filter-wrap">
             <p className="filter-label">Фильтр и экспорт</p>
-            <select
-              className="filter-select"
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-            >
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
+            <select className="filter-select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+              {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <input
-              className="filter-search"
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Поиск по владельцу"
-            />
-            <button
-              type="button"
-              className="secondary export-button"
-              onClick={handleExport}
-              disabled={exporting}
-            >
+            <input className="filter-search" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Поиск по владельцу" />
+            <button type="button" className="export-button" onClick={handleExport} disabled={exporting}>
               {exporting ? 'Формирование CSV…' : 'Экспорт CSV'}
             </button>
-            <p className="filter-hint">
-              Экспортирует список с учётом выбранного статуса и поиска.
-            </p>
-          </div>
+            <p className="filter-hint">Экспортирует список с учётом статуса и поиска.</p>
+          </aside>
         </div>
       )}
 
@@ -355,63 +271,15 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
             {checkoutError && <div className="modal-error">{checkoutError}</div>}
             <h2>Оформление покупки</h2>
             <div className="modal-fields">
-              <div className="modal-field">
-                <label>Имя</label>
-                <input
-                  type="text"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Иван"
-                  required
-                />
-              </div>
-              <div className="modal-field">
-                <label>Фамилия</label>
-                <input
-                  type="text"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Иванов"
-                  required
-                />
-              </div>
-              <div className="modal-field">
-                <label>E-mail</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ivanov@gmail.com"
-                  required
-                />
-              </div>
+              <div className="modal-field"><label>Имя</label><input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Иван" required /></div>
+              <div className="modal-field"><label>Фамилия</label><input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Иванов" required /></div>
+              <div className="modal-field"><label>E-mail</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ivanov@gmail.com" required /></div>
               <div className="modal-field">
                 <label>Количество билетов</label>
                 <div className="cart-qty-controls">
-                  <button
-                    type="button"
-                    className="cart-qty-btn"
-                    onClick={() => setCartQuantity((q) => Math.max(1, q - 1))}
-                  >
-                    −
-                  </button>
-                  <input
-                    className="cart-qty"
-                    type="number"
-                    min="1"
-                    value={cartQuantity}
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value, 10);
-                      if (!isNaN(v) && v >= 1) setCartQuantity(v);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="cart-qty-btn"
-                    onClick={() => setCartQuantity((q) => q + 1)}
-                  >
-                    +
-                  </button>
+                  <button type="button" className="cart-qty-btn" onClick={() => setCartQuantity((q) => Math.max(1, q - 1))}>−</button>
+                  <input className="cart-qty" type="number" min="1" value={cartQuantity} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v) && v >= 1) setCartQuantity(v); }} />
+                  <button type="button" className="cart-qty-btn" onClick={() => setCartQuantity((q) => q + 1)}>+</button>
                 </div>
               </div>
             </div>
@@ -422,12 +290,8 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
               <p><strong>Итого:</strong> {cartQuantity * 5} BYN</p>
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn secondary" onClick={handleCloseCheckout}>
-                Отмена
-              </button>
-              <button type="button" className="btn-create" onClick={handleConfirmPurchase}>
-                Оплатить
-              </button>
+              <button type="button" className="btn secondary" onClick={handleCloseCheckout}>Отмена</button>
+              <button type="button" className="btn-create" onClick={handleConfirmPurchase}>Оплатить</button>
             </div>
           </div>
         </div>
