@@ -3,7 +3,8 @@ const { Ticket } = require('../models');
 const {
   generateNumbers,
   checkNumbers,
-  evaluateTicket
+  evaluateTicket,
+  generateWeightedTicket
 } = require('../utils/ticket');
 
 const STATUSES = ['active', 'winner', 'expired'];
@@ -99,7 +100,7 @@ async function createTicket(req, res) {
     return res.status(400).json({ error: "Поле 'numbers' должно содержать 6 разных чисел от 1 до 49" });
   }
 
-  const ticketNumbers = numbers !== undefined ? numbers : generateNumbers();
+  const ticketNumbers = numbers !== undefined ? numbers : (() => { const { numbers: n } = generateWeightedTicket(); return n; })();
   const purchaseDate = new Date();
   const evaluated = evaluateTicket(ticketNumbers, purchaseDate);
 
@@ -125,7 +126,7 @@ async function purchaseTickets(req, res) {
   const rows = [];
 
   for (let i = 0; i < quantity; i += 1) {
-    const numbers = generateNumbers();
+    const { numbers, prize } = generateWeightedTicket();
     const evaluated = evaluateTicket(numbers, now);
     rows.push({
       owner,
@@ -133,7 +134,7 @@ async function purchaseTickets(req, res) {
       numbers,
       purchaseDate: now,
       status: evaluated.status,
-      prizeAmount: evaluated.prizeAmount,
+      prizeAmount: prize,
       paymentStatus: 'paid',
       paymentAmount: PRICE_PER_TICKET,
       paymentDate: now
