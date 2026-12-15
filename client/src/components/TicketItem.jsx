@@ -20,7 +20,7 @@ function TicketItem({ ticket, onDelete, onEdit }) {
 
   const isOwner = currentUser && (ticket.userId == currentUser.id || ticket.owner === currentUser.email);
   const canPay = ticket.paymentStatus === 'pending' && (isAdmin || isOwner);
-  const canEdit = isAdmin || isOwner;
+  const canEdit = isAdmin;
 
   const handlePay = () => {
     navigate(`/payment/${ticket.id}`);
@@ -66,7 +66,7 @@ function TicketItem({ ticket, onDelete, onEdit }) {
             Изменить
           </button>
         )}
-        {(isAdmin || isOwner) && onDelete && (
+        {isAdmin && onDelete && (
           <button type="button" className="danger" onClick={() => onDelete(ticket.id)}>
             Удалить
           </button>
