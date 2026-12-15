@@ -210,16 +210,16 @@ export default function AdminPanel() {
                 <tbody>
                   {tickets.map((ticket) => (
                     <tr key={ticket.id}>
-                      <td>{ticket.id}</td>
-                      <td>{ticket.owner}</td>
-                      <td className="mono">{ticket.numbers.join(', ')}</td>
-                      <td>
+                      <td data-label="ID">{ticket.id}</td>
+                      <td data-label="Владелец">{ticket.owner}</td>
+                      <td data-label="Числа" className="mono">{ticket.numbers.join(', ')}</td>
+                      <td data-label="Статус">
                         <span className={`badge badge-${ticket.status}`}>
                           {STATUS_LABELS[ticket.status]}
                         </span>
                       </td>
-                      <td>{Number(ticket.prizeAmount).toFixed(2)}</td>
-                      <td>
+                      <td data-label="Приз">{Number(ticket.prizeAmount).toFixed(2)}</td>
+                      <td data-label="Оплата">
                         <span className={`badge badge-payment-${ticket.paymentStatus}`}>
                           {ticket.paymentStatus === 'paid' ? 'Оплачено' : 'Ожидает'}
                         </span>

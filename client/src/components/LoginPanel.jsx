@@ -73,8 +73,10 @@ export default function LoginPanel() {
     } else {
       const errFirstName = validateName(firstName, 'Имя');
       const errLastName = validateName(lastName, 'Фамилия');
-      if (errFirstName || errLastName) {
-        setError([errFirstName, errLastName].filter(Boolean).join('. '));
+      const errEmail = validateEmail(email);
+      const errPassword = validatePassword(password);
+      if (errFirstName || errLastName || errEmail || errPassword) {
+        setError([errFirstName, errLastName, errEmail, errPassword].filter(Boolean).join('. '));
         return;
       }
       register(firstName.trim(), lastName.trim(), email.trim(), password, remember);
@@ -151,17 +153,15 @@ export default function LoginPanel() {
           />
         </label>
 
-        <div className="flex items-center justify-between w-full">
-          {mode === 'login' && (
-            <label className="remember-me">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-              />
-              Запомнить меня
-            </label>
-          )}
+        <div className="login-row">
+          <label className="remember-me">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            Запомнить меня
+          </label>
           <button
             type="button"
             className="switch-link"

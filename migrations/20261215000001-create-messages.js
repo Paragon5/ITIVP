@@ -28,6 +28,10 @@ module.exports = {
         allowNull: false,
         defaultValue: 'Аноним'
       },
+      supportKey: {
+        type: Sequelize.STRING(190),
+        allowNull: true
+      },
       createdAt: {
         allowNull: false,
         type: Sequelize.DATE

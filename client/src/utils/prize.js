@@ -1,9 +1,10 @@
 const WINNING_SETS = [
-  { numbers: [1, 2, 3, 4, 5, 6], prize: 10000 },
+  { numbers: [1, 2, 3, 4, 5, 6], prize: 250 },
   { numbers: [7, 14, 21, 28, 35, 42], prize: 100 },
-  { numbers: [3, 12, 23, 31, 38, 45], prize: 5 },
-  { numbers: [2, 9, 17, 28, 33, 41], prize: 150000 },
-  { numbers: [5, 11, 22, 29, 40, 47], prize: 25000.5 },
+  { numbers: [3, 12, 23, 31, 38, 45], prize: 50 },
+  { numbers: [2, 9, 17, 28, 33, 41], prize: 10 },
+  { numbers: [5, 11, 22, 29, 40, 47], prize: 5 },
+  { numbers: [8, 17, 24, 30, 36, 43], prize: 2.5 },
 ];
 
 function sameNumbers(a, b) {

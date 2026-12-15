@@ -14,11 +14,19 @@ function parseJwt(token) {
 
 function readStoredUser() {
   try {
-    const raw = localStorage.getItem('lottery_auth');
+    const raw = localStorage.getItem('lottery_auth') || sessionStorage.getItem('lottery_auth');
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
+}
+
+function clearStoredSession() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('lottery_auth');
+  localStorage.removeItem('lottery_auth_remember');
+  sessionStorage.removeItem('token');
+  sessionStorage.removeItem('lottery_auth');
 }
 
 export function AuthProvider({ children }) {
@@ -27,7 +35,7 @@ export function AuthProvider({ children }) {
 
   const clearError = useCallback(() => setError(''), []);
 
-  const persistUser = useCallback((token, profileOverride) => {
+  const persistUser = useCallback((token, profileOverride, remember = false) => {
     const payload = parseJwt(token);
     const email = payload.email;
     let profile = profileOverride;
@@ -50,8 +58,15 @@ export function AuthProvider({ children }) {
       token
     };
 
-    localStorage.setItem('token', token);
-    localStorage.setItem('lottery_auth', JSON.stringify(user));
+    clearStoredSession();
+    if (remember) {
+      localStorage.setItem('token', token);
+      localStorage.setItem('lottery_auth', JSON.stringify(user));
+      localStorage.setItem('lottery_auth_remember', 'true');
+    } else {
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('lottery_auth', JSON.stringify(user));
+    }
     setCurrentUser(user);
     return user;
   }, []);
@@ -69,18 +84,17 @@ export function AuthProvider({ children }) {
       }
 
       try {
-        localStorage.setItem(
-          `lottery_profile_${email}`,
-          JSON.stringify({ firstName, lastName })
-        );
         await registerRequest(email, password);
         const data = await loginRequest(email, password);
-        persistUser(data.token, { firstName, lastName });
-        if (remember) {
-          localStorage.setItem('lottery_auth_remember', 'true');
-        } else {
-          localStorage.removeItem('lottery_auth_remember');
+        try {
+          localStorage.setItem(
+            `lottery_profile_${email}`,
+            JSON.stringify({ firstName, lastName })
+          );
+        } catch {
+          // хранилище недоступно — не критично для входа
         }
+        persistUser(data.token, { firstName, lastName }, remember);
         return true;
       } catch (err) {
         setError(err.message || 'Ошибка регистрации');
@@ -106,12 +120,7 @@ export function AuthProvider({ children }) {
         } catch {
           profile = null;
         }
-        persistUser(data.token, profile);
-        if (remember) {
-          localStorage.setItem('lottery_auth_remember', 'true');
-        } else {
-          localStorage.removeItem('lottery_auth_remember');
-        }
+        persistUser(data.token, profile, remember);
         return true;
       } catch (err) {
         setError(err.message || 'Неверный email или пароль');
@@ -122,9 +131,7 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('lottery_auth');
-    localStorage.removeItem('lottery_auth_remember');
+    clearStoredSession();
     setCurrentUser(null);
     setError('');
   }, []);
@@ -153,7 +160,5 @@ export function useAuth() {
 }
 
 export function clearAuthStorage() {
-  localStorage.removeItem('token');
-  localStorage.removeItem('lottery_auth');
-  localStorage.removeItem('lottery_auth_remember');
+  clearStoredSession();
 }

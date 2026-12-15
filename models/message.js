@@ -17,6 +17,10 @@ module.exports = (sequelize) => {
       type: DataTypes.STRING,
       allowNull: false,
       defaultValue: 'Аноним'
+    },
+    supportKey: {
+      type: DataTypes.STRING(190),
+      allowNull: true
     }
   }, {
     sequelize,

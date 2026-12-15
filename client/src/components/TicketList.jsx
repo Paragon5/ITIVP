@@ -192,7 +192,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
       {/* Mobile menu overlay */}
       {showMobileMenu && <div className="mobile-menu-overlay" onClick={() => setShowMobileMenu(false)}></div>}
 
-      <header className="top-bar">
+      <header className="top-bar ticket-topbar">
         <div className="top-left">
           <button className="btn-create" type="button" onClick={handleOpenCheckout}>Купить билет</button>
           <button type="button" className="secondary" onClick={() => navigate('/chat')}>Чат</button>
