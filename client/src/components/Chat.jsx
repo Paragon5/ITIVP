@@ -83,6 +83,7 @@ export default function Chat() {
     // });
 
     socket.on('poll created', (poll) => {
+      console.log('Received poll created:', poll);
       if (poll.room === room) setActivePoll(poll);
     });
     socket.on('poll updated', (poll) => {
@@ -147,10 +148,12 @@ export default function Chat() {
   const submitPoll = (e) => {
     e.preventDefault();
     const socket = socketRef.current;
+    console.log('submitPoll: socket=', socket?.connected, 'room=', room);
     if (!socket) return;
     const question = pollQuestion.trim();
     const options = pollOptions.map(o => o.trim()).filter(Boolean);
     if (!question || options.length < 2) return;
+    console.log('Emitting create poll:', { room, question, options });
     socket.emit('create poll', { room, question, options });
     setCreatingPoll(false);
     setPollQuestion('');
