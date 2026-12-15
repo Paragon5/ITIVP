@@ -5,8 +5,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const http = require('http');
 const { Server } = require('socket.io');
-const { User, Message, Poll } = require('./models');
-const { Op } = require('sequelize');
+const { User, Message, Poll, sequelize } = require('./models');
+const { Op, DataTypes } = require('sequelize');
 const auth = require('./middleware/auth');
 
 const app = express();
@@ -90,7 +90,7 @@ function serializePoll(poll) {
 }
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: process.env.CLIENT_URL || '*', credentials: true } });
+const io = new Server(server, { cors: { origin: true, credentials: true } });
 
 const supportOnline = new Map();
 const pollVoters = new Map();
@@ -428,6 +428,31 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Сервер запущен: http://localhost:${PORT}`);
-});
+async function ensureDatabaseSchema() {
+  await sequelize.authenticate();
+  await sequelize.sync();
+
+  const queryInterface = sequelize.getQueryInterface();
+  const messagesTable = await queryInterface.describeTable('Messages');
+  if (!messagesTable.supportKey) {
+    await queryInterface.addColumn('Messages', 'supportKey', {
+      type: DataTypes.STRING(190),
+      allowNull: true
+    });
+  }
+}
+
+async function startServer() {
+  try {
+    await ensureDatabaseSchema();
+  } catch (err) {
+    console.error('Ошибка инициализации базы данных:', err);
+    process.exit(1);
+  }
+
+  server.listen(PORT, () => {
+    console.log(`Сервер запущен: http://localhost:${PORT}`);
+  });
+}
+
+startServer();
