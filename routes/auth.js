@@ -13,7 +13,6 @@ function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-// Регистрация пользователя с проверкой email и хешированием пароля
 router.post('/register', async (req, res) => {
   const body = req.body ? req.body : {};
   const email = normalizeEmail(body.email);
@@ -45,7 +44,6 @@ router.post('/register', async (req, res) => {
   return res.status(201).json({ id: user.id, email: user.email, role: user.role });
 });
 
-// Вход с защитой от перебора пароля и выдачей JWT
 router.post('/login', async (req, res) => {
   const body = req.body ? req.body : {};
   const email = normalizeEmail(body.email);

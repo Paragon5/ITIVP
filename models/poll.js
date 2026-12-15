@@ -1,7 +1,6 @@
 'use strict';
 const { Model } = require('sequelize');
 
-// Модель опроса для чата: вопрос и варианты ответов хранятся в JSONB
 module.exports = (sequelize, DataTypes) => {
   class Poll extends Model {}
 

@@ -31,7 +31,7 @@ for (let i = 0; i < 15; i++) {
     id: i + 1,
     owner: NAMES[i],
     numbers,
-    purchaseDate: new Date(now.getTime() - Math.floor(Math.random() * 24 * 60 * 60 * 1000)), // в течение последних суток
+    purchaseDate: new Date(now.getTime() - Math.floor(Math.random() * 24 * 60 * 60 * 1000)),
     status,
     prizeAmount: prize,
     paymentStatus: 'paid',

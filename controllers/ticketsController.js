@@ -10,7 +10,6 @@ const {
 const STATUSES = ['active', 'winner', 'expired'];
 const PRICE_PER_TICKET = 5;
 
-// Формирует условия фильтрации с учётом роли пользователя и параметров запроса
 function buildTicketWhere(req) {
   const { status, search } = req.query;
   const isAdmin = req.user.role === 'admin';
@@ -81,7 +80,6 @@ async function getTicket(req, res) {
   return res.status(200).json(ticket);
 }
 
-// Создание билета с серверной проверкой набора чисел и расчётом статуса
 async function createTicket(req, res) {
   const body = req.body ? req.body : {};
   const owner = typeof body.owner === 'string' && body.owner.trim()
@@ -257,7 +255,6 @@ function formatCsvDate(value) {
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-// Дополнительная функция: выгрузка отфильтрованного списка билетов в CSV
 async function exportTickets(req, res) {
   const status = req.query.status;
 

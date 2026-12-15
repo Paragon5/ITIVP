@@ -46,8 +46,6 @@ app.get('/api/messages', async (req, res) => {
 
   const where = { room };
   if (room === 'support' && user) {
-    // For support room, get messages between admin and specific user
-    // In a real app, you'd have a better schema. For now, filter by user field
     where[Op.or] = [
       { user },
       { user: 'Администратор' }

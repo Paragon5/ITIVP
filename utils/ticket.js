@@ -1,17 +1,14 @@
-// Выигрышные комбинации и размеры призов для автоматической проверки билетов
-// Билет стоит 5 руб. Призы: 2.5 (25%), 5 (15%), 10 (8%), 50 (3%), 100 (1%), 250 (0.5%), нет выигрыша (47.5%)
 const WINNING_SETS = [
-  { numbers: [1, 2, 3, 4, 5, 6], prize: 250, weight: 0.005 },      // 0.5% - джекпот
-  { numbers: [7, 14, 21, 28, 35, 42], prize: 100, weight: 0.01 },    // 1%
-  { numbers: [3, 12, 23, 31, 38, 45], prize: 50, weight: 0.03 },     // 3%
-  { numbers: [2, 9, 17, 28, 33, 41], prize: 10, weight: 0.08 },      // 8%
-  { numbers: [5, 11, 22, 29, 40, 47], prize: 5, weight: 0.15 },      // 15%
-  { numbers: [8, 17, 24, 30, 36, 43], prize: 2.5, weight: 0.25 },    // 25%
+  { numbers: [1, 2, 3, 4, 5, 6], prize: 250, weight: 0.005 },
+  { numbers: [7, 14, 21, 28, 35, 42], prize: 100, weight: 0.01 },
+  { numbers: [3, 12, 23, 31, 38, 45], prize: 50, weight: 0.03 },
+  { numbers: [2, 9, 17, 28, 33, 41], prize: 10, weight: 0.08 },
+  { numbers: [5, 11, 22, 29, 40, 47], prize: 5, weight: 0.15 },
+  { numbers: [8, 17, 24, 30, 36, 43], prize: 2.5, weight: 0.25 },
 ];
 
 const TICKET_LIFETIME_DAYS = 90;
 
-// Генератор шести уникальных чисел в диапазоне от 1 до 49
 function generateNumbers() {
   const numbers = [];
 
@@ -66,7 +63,6 @@ function evaluateTicket(numbers, purchaseDate = new Date()) {
   return { status: 'active', prizeAmount: 0 };
 }
 
-// Функция для генерации случайного билета с учетом весов призов
 function generateWeightedTicket() {
   const rand = Math.random();
   let cumulative = 0;

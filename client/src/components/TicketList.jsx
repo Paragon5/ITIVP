@@ -45,7 +45,6 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // Checkout state
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -197,12 +196,16 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
         <div className="top-left">
           <button className="btn-create" type="button" onClick={handleOpenCheckout}>Купить билет</button>
           <button type="button" className="secondary" onClick={() => navigate('/chat')}>Чат</button>
+          {isAdmin && <button type="button" className="secondary" onClick={() => navigate('/admin')}>Админка</button>}
         </div>
         <div className="top-right">
+          <div className="pc-user-area">
+            <span className="user-chip">{currentUser ? `${currentUser.firstName || currentUser.email} · ${currentUser.role === 'admin' ? 'Админ' : 'Пользователь'}` : ''}</span>
+            <button type="button" className="secondary" onClick={() => { logout(); navigate('/login', { replace: true }); }}>Выход</button>
+          </div>
           <button type="button" className="mobile-menu-btn" onClick={() => setShowMobileMenu(true)} aria-label="Меню">☰</button>
         </div>
 
-        {/* Mobile dropdown menu - everything except main actions */}
         {showMobileMenu && (
           <div className="mobile-menu-dropdown">
             <div className="mobile-menu-header">
@@ -271,7 +274,7 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
             )}
           </div>
 
-          <aside className="filter-wrap">
+          <aside className="filter-wrap desktop-only">
             <p className="filter-label">Фильтр и экспорт</p>
             <select className="filter-select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
               {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

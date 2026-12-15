@@ -5,7 +5,6 @@ const sequelize = new Sequelize(process.env.DATABASE_URL, { dialect: 'postgres' 
 
 async function runMigrations() {
   try {
-    // Create Users table
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS "Users" (
         id SERIAL PRIMARY KEY,
@@ -19,7 +18,6 @@ async function runMigrations() {
     `);
     console.log('Users table created');
     
-    // Create Tickets table
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS "Tickets" (
         id SERIAL PRIMARY KEY,
@@ -33,25 +31,21 @@ async function runMigrations() {
     `);
     console.log('Tickets table created');
     
-    // Add userId column to Tickets
     await sequelize.query(`
       ALTER TABLE "Tickets" ADD COLUMN IF NOT EXISTS "userId" INTEGER REFERENCES "Users"(id);
     `);
     console.log('userId column added to Tickets');
     
-    // Add role to Users
     await sequelize.query(`
       ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'user';
     `);
     console.log('role column added to Users');
     
-    // Add prizeAmount to Tickets
     await sequelize.query(`
       ALTER TABLE "Tickets" ADD COLUMN IF NOT EXISTS "prizeAmount" DECIMAL(10,2) DEFAULT 0;
     `);
     console.log('prizeAmount column added to Tickets');
     
-    // Add payment fields to Tickets
     await sequelize.query(`
       ALTER TABLE "Tickets" 
       ADD COLUMN IF NOT EXISTS "paymentStatus" VARCHAR(20) DEFAULT 'pending',
@@ -60,7 +54,6 @@ async function runMigrations() {
     `);
     console.log('payment fields added to Tickets');
     
-    // Create Polls table
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS "Polls" (
         id SERIAL PRIMARY KEY,
@@ -74,7 +67,6 @@ async function runMigrations() {
     `);
     console.log('Polls table created');
     
-    // Create Messages table
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS "Messages" (
         id SERIAL PRIMARY KEY,

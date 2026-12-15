@@ -5,7 +5,6 @@ const adminOnly = require('../middleware/adminOnly');
 
 const router = express.Router();
 
-// Все маршруты ниже — только для авторизованных администраторов
 router.use(auth, adminOnly);
 
 const statuses = ['active', 'winner', 'expired'];

@@ -21,8 +21,6 @@ function readStoredUser() {
   }
 }
 
-// Глобальное состояние аутентификации на основе Context API
-// Хранит пользователя и JWT в localStorage, предоставляет login, register и logout
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(readStoredUser);
   const [error, setError] = useState('');

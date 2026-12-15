@@ -34,8 +34,7 @@ export default function Chat() {
   const [typingUsers, setTypingUsers] = useState([]);
   const [connected, setConnected] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-
-  const activePollRef = useRef(null);
+  const [activePoll, setActivePoll] = useState(null);
   const myVotesRef = useRef({});
   const [creatingPoll, setCreatingPoll] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -59,7 +58,7 @@ export default function Chat() {
     });
 
     socket.on('active poll', (poll) => {
-      activePollRef.current = poll || null;
+      setActivePoll(poll || null);
     });
 
     socket.on('disconnect', (reason) => {
@@ -73,17 +72,16 @@ export default function Chat() {
 
     socket.on('poll created', (poll) => {
       if (poll.room === room) {
-        activePollRef.current = poll;
-        // Автоматически показываем виджет опроса при создании
+        setActivePoll(poll);
         setPollVisible(true);
       }
     });
     socket.on('poll updated', (poll) => {
-      if (poll.room === room) activePollRef.current = poll;
+      if (poll.room === room) setActivePoll(poll);
     });
     socket.on('poll closed', ({ pollId }) => {
-      if (activePollRef.current && activePollRef.current.id === pollId) {
-        activePollRef.current = null;
+      if (activePoll && activePoll.id === pollId) {
+        setActivePoll(null);
         setPollVisible(false);
       }
     });
@@ -121,21 +119,21 @@ export default function Chat() {
 
   const handleVote = (optionIndex) => {
     const socket = socketRef.current;
-    if (!socket || !activePollRef.current) return;
-    if (myVotesRef.current[activePollRef.current.id] !== undefined) return;
+    if (!socket || !activePoll) return;
+    if (myVotesRef.current[activePoll.id] !== undefined) return;
     socket.emit('vote', {
-      pollId: activePollRef.current.id,
+      pollId: activePoll.id,
       optionIndex,
       user: user.trim() || 'Аноним'
     });
-    myVotesRef.current = { ...myVotesRef.current, [activePollRef.current.id]: optionIndex };
+    myVotesRef.current = { ...myVotesRef.current, [activePoll.id]: optionIndex };
   };
 
   const handleClosePoll = () => {
     const socket = socketRef.current;
-    if (!socket || !activePollRef.current) return;
-    socket.emit('close poll', { pollId: activePollRef.current.id });
-    activePollRef.current = null;
+    if (!socket || !activePoll) return;
+    socket.emit('close poll', { pollId: activePoll.id });
+    setActivePoll(null);
     setPollVisible(false);
   };
 
@@ -163,7 +161,6 @@ export default function Chat() {
     setPollOptions(next);
   };
 
-  const activePoll = activePollRef.current;
   const totalVotes = activePoll
     ? activePoll.options.reduce((sum, opt) => sum + opt.votes, 0)
     : 0;
