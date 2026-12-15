@@ -72,7 +72,11 @@ export default function Chat() {
     });
 
     socket.on('poll created', (poll) => {
-      if (poll.room === room) activePollRef.current = poll;
+      if (poll.room === room) {
+        activePollRef.current = poll;
+        // Автоматически показываем виджет опроса при создании
+        setPollVisible(true);
+      }
     });
     socket.on('poll updated', (poll) => {
       if (poll.room === room) activePollRef.current = poll;
@@ -80,6 +84,7 @@ export default function Chat() {
     socket.on('poll closed', ({ pollId }) => {
       if (activePollRef.current && activePollRef.current.id === pollId) {
         activePollRef.current = null;
+        setPollVisible(false);
       }
     });
 
@@ -131,6 +136,7 @@ export default function Chat() {
     if (!socket || !activePollRef.current) return;
     socket.emit('close poll', { pollId: activePollRef.current.id });
     activePollRef.current = null;
+    setPollVisible(false);
   };
 
   const submitPoll = (e) => {
@@ -182,7 +188,7 @@ export default function Chat() {
         {ROOMS.map((r) => (
           <button
             key={r.id}
-            onClick={() => { setRoom(r.id); setSidebarOpen(false); }}
+            onClick={() => { setRoom(r.id); }}
             className={`room-button${room === r.id ? ' active' : ''}`}
           >
             <span className="room-icon">{r.icon}</span>
@@ -193,15 +199,27 @@ export default function Chat() {
         {isAdmin && room === 'general' && (
           <>
             <div className="room-list-label" style={{ marginTop: 16 }}>Опросы</div>
-            <button className="room-button poll-btn" onClick={() => setCreatingPoll(true)} disabled={creatingPoll}>
-              {creatingPoll ? 'Создание опроса...' : '➕ Создать опрос'}
-            </button>
-            {activePoll && (
+            {!creatingPoll && !activePoll && (
+              <button className="room-button poll-btn" onClick={() => setCreatingPoll(true)}>
+                ➕ Создать опрос
+              </button>
+            )}
+            {creatingPoll && (
+              <button className="room-button" disabled style={{ opacity: 0.6 }}>
+                Создание опроса...
+              </button>
+            )}
+            {activePoll && !creatingPoll && (
               <div className="active-poll-mini">
                 <div className="active-poll-question">{activePoll.question}</div>
-                <button className="room-button danger" onClick={handleClosePoll} style={{ marginTop: 6, fontSize: '0.8rem', padding: '6px' }}>
-                  Завершить опрос
-                </button>
+                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                  <button className="room-button secondary" onClick={() => setPollVisible(!pollVisible)} style={{ flex: 1, fontSize: '0.8rem', padding: '6px' }}>
+                    {pollVisible ? '🙈 Скрыть' : '👁 Показать'}
+                  </button>
+                  <button className="room-button danger" onClick={handleClosePoll} style={{ flex: 1, fontSize: '0.8rem', padding: '6px' }}>
+                    Завершить
+                  </button>
+                </div>
               </div>
             )}
           </>
@@ -228,12 +246,12 @@ export default function Chat() {
             {connected ? 'Подключено' : 'Отключено'}
           </div>
           <div className="chat-actions">
-            {!creatingPoll && isAdmin && room === 'general' && (
+            {!creatingPoll && isAdmin && room === 'general' && !activePoll && (
               <button className="btn secondary" onClick={() => setCreatingPoll(true)}>Создать опрос</button>
             )}
             {activePoll && !creatingPoll && (
               <button className="btn secondary" onClick={() => setPollVisible(!pollVisible)} style={{ marginLeft: 6 }}>
-                {pollVisible ? 'Убрать опрос' : 'Показать опрос'}
+                {pollVisible ? '🙈 Скрыть опрос' : '👁 Показать опрос'}
               </button>
             )}
           </div>
@@ -245,7 +263,7 @@ export default function Chat() {
               <h3>Создать опрос</h3>
               <div className="input-group">
                 <label>Вопрос</label>
-                <input type="text" value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} placeholder="Какую лотерею запустить следующей?" required />
+                <input type="text" value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} placeholder="Какую лотерею запустить следующей?" required autoFocus />
               </div>
               <div className="input-group" style={{ marginTop: 8 }}>
                 <label>Варианты ответа</label>

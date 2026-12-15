@@ -185,6 +185,9 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
 
   const editingTicket = editingId != null ? tickets.find((t) => t.id === editingId) : null;
 
+  const userDisplayName = currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.email : '';
+  const userRole = currentUser?.role === 'admin' ? 'Админ' : 'Пользователь';
+
   return (
     <div className="app">
       {/* Mobile menu overlay */}
@@ -194,20 +197,37 @@ export default function TicketList({ tickets: initialTicketsProp } = {}) {
         <div className="top-left">
           <button className="btn-create" type="button" onClick={handleOpenCheckout}>Купить билет</button>
           <button type="button" className="secondary" onClick={() => navigate('/chat')}>Чат</button>
-          {isAdmin && <button type="button" className="secondary" onClick={() => navigate('/admin')}>Админка</button>}
         </div>
         <div className="top-right">
-          <span className="user-chip">{currentUser ? `${currentUser.firstName || currentUser.email} · ${currentUser.role === 'admin' ? 'Админ' : 'Пользователь'}` : ''}</span>
           <button type="button" className="mobile-menu-btn" onClick={() => setShowMobileMenu(true)} aria-label="Меню">☰</button>
-          <button type="button" className="secondary" onClick={() => { logout(); navigate('/login', { replace: true }); }}>Выход</button>
         </div>
 
-        {/* Mobile dropdown menu */}
+        {/* Mobile dropdown menu - everything except main actions */}
         {showMobileMenu && (
           <div className="mobile-menu-dropdown">
+            <div className="mobile-menu-header">
+              <span className="mobile-menu-user-name">{userDisplayName || 'Гость'}</span>
+              <span className="mobile-menu-user-role">{userRole}</span>
+            </div>
+            <div className="mobile-menu-divider"></div>
+            <div className="mobile-menu-section">
+              <label className="mobile-menu-label">Фильтр</label>
+              <select className="mobile-menu-select" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setShowMobileMenu(false); }}>
+                {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+            <div className="mobile-menu-section">
+              <label className="mobile-menu-label">Поиск</label>
+              <input className="mobile-menu-input" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Поиск по владельцу" />
+            </div>
+            <div className="mobile-menu-divider"></div>
             <button className="mobile-menu-item" onClick={() => { navigate('/chat'); setShowMobileMenu(false); }}>💬 Чат</button>
             {isAdmin && <button className="mobile-menu-item" onClick={() => { navigate('/admin'); setShowMobileMenu(false); }}>⚙️ Админка</button>}
             <button className="mobile-menu-item danger" onClick={() => { logout(); navigate('/login', { replace: true }); }}>🚪 Выход</button>
+            <div className="mobile-menu-divider"></div>
+            <button className="mobile-menu-item" onClick={handleExport} disabled={exporting}>
+              {exporting ? 'Формирование CSV…' : '📥 Экспорт CSV'}
+            </button>
           </div>
         )}
       </header>
