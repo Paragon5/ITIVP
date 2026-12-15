@@ -1,0 +1,23 @@
+﻿const { chromium } = require('C:/Users/endsk/AppData/Local/Temp/kilo/pw/node_modules/playwright-core');
+const URL='https://6f36e16506c003.app.lhr.life';
+(async()=>{
+ const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless:true});
+ const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'ru-RU',ignoreHTTPSErrors:true});
+ const page=await ctx.newPage();
+ const errors=[]; page.on('pageerror',e=>errors.push('PAGEERROR '+e.message)); page.on('console',m=>{if(m.type()==='error') errors.push('CONSOLE '+m.text())});
+ await page.goto(URL+'/login',{waitUntil:'networkidle', timeout:60000});
+ console.log('title', await page.title());
+ await page.evaluate(()=>localStorage.setItem('lottery_profile_student@bsuir.by', JSON.stringify({firstName:'Александр',lastName:'Гаркович'})));
+ await page.fill('input[type="email"]','student@bsuir.by');
+ await page.fill('input[type="password"]','Demo1234');
+ await Promise.all([page.waitForURL('**/'), page.click('button[type="submit"]')]);
+ await page.waitForSelector('.tickets', {timeout:20000}); await page.waitForTimeout(800);
+ console.log('tickets', await page.locator('.ticket-item').count(), await page.evaluate(()=>({sw:document.documentElement.scrollWidth, iw:window.innerWidth})));
+ await page.screenshot({path:'C:/Users/endsk/node-lab1/coursework/mobile_after/08_public_tickets.png', fullPage:true});
+ await page.goto(URL+'/chat',{waitUntil:'networkidle', timeout:60000});
+ await page.waitForSelector('.chat-form', {timeout:20000}); await page.waitForTimeout(3000);
+ console.log('chat status', JSON.stringify(await page.locator('.chat-status').innerText()), await page.evaluate(()=>({sw:document.documentElement.scrollWidth, iw:window.innerWidth})));
+ await page.screenshot({path:'C:/Users/endsk/node-lab1/coursework/mobile_after/09_public_chat.png', fullPage:true});
+ console.log('errors', errors.slice(0,10));
+ await browser.close();
+})();
