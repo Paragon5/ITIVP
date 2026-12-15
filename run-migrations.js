@@ -60,6 +60,34 @@ async function runMigrations() {
     `);
     console.log('payment fields added to Tickets');
     
+    // Create Polls table
+    await sequelize.query(`
+      CREATE TABLE IF NOT EXISTS "Polls" (
+        id SERIAL PRIMARY KEY,
+        room VARCHAR(50) NOT NULL,
+        question TEXT NOT NULL,
+        options JSONB NOT NULL,
+        active BOOLEAN NOT NULL DEFAULT true,
+        "createdAt" TIMESTAMP NOT NULL,
+        "updatedAt" TIMESTAMP NOT NULL
+      );
+    `);
+    console.log('Polls table created');
+    
+    // Create Messages table
+    await sequelize.query(`
+      CREATE TABLE IF NOT EXISTS "Messages" (
+        id SERIAL PRIMARY KEY,
+        room VARCHAR(50) NOT NULL,
+        text TEXT NOT NULL,
+        user VARCHAR(120) NOT NULL,
+        system BOOLEAN NOT NULL DEFAULT false,
+        "createdAt" TIMESTAMP NOT NULL,
+        "updatedAt" TIMESTAMP NOT NULL
+      );
+    `);
+    console.log('Messages table created');
+    
     console.log('All migrations completed successfully!');
   } catch (error) {
     console.error('Migration error:', error);
