@@ -182,73 +182,40 @@ export default function Chat() {
   };
 
   return (
-    <div className="app-wrapper" style={{ display: 'flex', height: '100vh', maxHeight: '100vh' }}>
-      <nav className="room-sidebar" style={{
-        width: 220,
-        background: '#fff',
-        borderRight: '1px solid #e5e7eb',
-        display: 'flex',
-        flexDirection: 'column',
-        padding: 16,
-        gap: 8,
-        flexShrink: 0
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <span style={{ fontWeight: 700, fontSize: '1.1rem' }}>💬</span>
-          <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>Чат</span>
+    <div className="app-wrapper chat-page">
+      <nav className="room-sidebar">
+        <div className="room-sidebar-head">
+          <span className="room-sidebar-icon">💬</span>
+          <span className="room-sidebar-title">Чат</span>
         </div>
-        <Link to="/" style={{ textDecoration: 'none' }}>
-          <button type="button" style={{ width: '100%', padding: 8, border: '1px solid #d1d5db', borderRadius: 6, background: '#fff', cursor: 'pointer', textAlign: 'left', fontSize: '0.9rem' }}>
+        <Link to="/" className="room-nav-link">
+          <button type="button" className="room-nav-button">
             ← На главную
           </button>
         </Link>
-        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', marginBottom: 8 }}>
-          Комнаты
-        </div>
+        <div className="room-list-label">Комнаты</div>
         {ROOMS.map((r) => (
           <button
             key={r.id}
             onClick={() => setRoom(r.id)}
-            style={{
-              width: '100%',
-              padding: 10,
-              marginBottom: 6,
-              border: `1px solid ${room === r.id ? '#2563eb' : '#d1d5db'}`,
-              borderRadius: 8,
-              background: room === r.id ? '#eef2ff' : '#fff',
-              color: room === r.id ? '#1d4ed8' : '#111827',
-              cursor: 'pointer',
-              fontSize: '0.9rem',
-              textAlign: 'left',
-              fontWeight: room === r.id ? 600 : 400
-            }}
+            className={`room-button${room === r.id ? ' active' : ''}`}
           >
             {r.label}
           </button>
         ))}
-        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #e5e7eb', fontSize: '0.85rem', color: '#555' }}>
-          {user}
+        <div className="room-sidebar-footer">
+          <div className="room-user">{user}</div>
+          <button
+            className="room-logout"
+            onClick={() => { logout(); navigate('/login', { replace: true }); }}
+          >
+            🚪 Выход
+          </button>
         </div>
-        <button
-          onClick={() => { logout(); navigate('/login', { replace: true }); }}
-          style={{
-            width: '100%',
-            padding: 8,
-            marginTop: 8,
-            border: '1px solid #b91c1c',
-            borderRadius: 6,
-            background: '#fff',
-            color: '#b91c1c',
-            cursor: 'pointer',
-            fontSize: '0.85rem'
-          }}
-        >
-          🚪 Выход
-        </button>
       </nav>
 
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <header className="chat-header" style={{ padding: '14px 20px' }}>
+      <main className="chat-main">
+        <header className="chat-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className="room-name">{ROOMS.find(r => r.id === room)?.label || room}</span>
           </div>
@@ -351,7 +318,7 @@ export default function Chat() {
           </div>
         )}
 
-        <div className="messages" ref={messagesEndRef} style={{ padding: '20px 20px 0 20px' }}>
+        <div className="messages" ref={messagesEndRef}>
           {messages.length === 0 && (
             <div className="empty">Сообщений пока нет. Напишите первое!</div>
           )}
@@ -373,7 +340,7 @@ export default function Chat() {
           ))}
         </div>
 
-        <form onSubmit={handleSend} className="chat-form" style={{ padding: '14px 20px' }}>
+        <form onSubmit={handleSend} className="chat-form">
           <input
             type="text"
             value={text}
@@ -393,29 +360,13 @@ export default function Chat() {
         </form>
 
         {!connected && (
-          <div className="msg msg-error" style={{ marginLeft: 20, marginRight: 20 }}>Соединение потеряно. Переподключение...</div>
+          <div className="msg msg-error chat-error">Соединение потеряно. Переподключение...</div>
         )}
       </main>
 
       {/* Виджет опроса справа снизу — position: fixed, не сдвигает основной контент */}
       {activePoll && pollVisible && (
-        <div
-          className="poll-widget"
-          style={{
-            position: 'fixed',
-            top: 76,
-            right: 20,
-            width: 320,
-            background: '#fff',
-            border: '1px solid #ddd',
-            borderRadius: 12,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-            padding: 16,
-            zIndex: 1000,
-            fontFamily: 'inherit',
-            fontSize: 14
-          }}
-        >
+        <div className="poll-widget">
           <div style={{ fontWeight: '700', fontSize: 16, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
             📊 Опрос
           </div>
