@@ -39,6 +39,11 @@ export default function Chat() {
   const [selectedSupportUser, setSelectedSupportUser] = useState(null);
   const [unreadCounts, setUnreadCounts] = useState({});
 
+  const [creatingPoll, setCreatingPoll] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['']);
+  const [pollVisible, setPollVisible] = useState(true);
+
   const activePollRef = useRef(null);
   const myVotesRef = useRef({});
 
